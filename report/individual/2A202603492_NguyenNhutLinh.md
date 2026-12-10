@@ -4,13 +4,13 @@ Fork: https://github.com/codenhenhe/K5-L3A-Track3-Day24-NguyenNhutLinh-2A2026034
 
 ## 0. Dự đoán (viết và commit TRƯỚC khi chạy thí nghiệm)
 
-Commit dự đoán: <điền mã commit>
+Commit dự đoán: (xem commit trước lần chạy `fault=0` trong lịch sử git)
 
 | Điều kiện | Dự đoán `retries` | Dự đoán `fallback_cases` | Vì sao |
 |---|---|---|---|
-| `fault=0` | 0 | 0 | Gateway không tiêm lỗi nên dự kiến mỗi lời gọi hoàn tất ở lần đầu. |
-| `fault=0.05` | 18 | 0 | Với khoảng 351 yêu cầu như lần `dev` và tối đa 3 lần thử, kỳ vọng khoảng 18 lượt thử lại. Xác suất một lời gọi lỗi cả 3 lần là khoảng 0,0125%. |
-| `fault=0.2` | 84 | 3 | Giả sử các lần tiêm lỗi độc lập và có quy mô tương tự lần `dev`, ước tính 351 × (0,2 + 0,2²) lượt thử lại và khoảng 351 × 0,2³ lần hết lượt, làm một số case phải dừng sớm. |
+| `fault=0` | 0 | 0 | Không có lỗi 503 tiêm vào nên mọi lời gọi MCP đều thành công ngay ở lần thử đầu tiên (`server_calls = requests = 351`), không cần retry và không có case nào bị fallback. |
+| `fault=0.05` | ~18 (khoảng 15–22) | 0 | Với 351 requests và `max_attempts = 3` (`RetryPolicy` trong `resilience.py`), số lần retry kỳ vọng khoảng $351 \times (0.05 + 0.05^2) \approx 18.4$. Xác suất một request lỗi cả 3 lần là $0.05^3 = 0.000125$, trên 351 requests kỳ vọng chỉ $\approx 0.044$ ca nên gần như chắc chắn 0 fallback. |
+| `fault=0.2` | ~84 (khoảng 75–95) | 2–4 | Số lần retry kỳ vọng trên 351 requests là $351 \times (0.2 + 0.2^2) \approx 84.2$. Xác suất một request trượt cả 3 lần thử là $0.2^3 = 0.008$, tương ứng kỳ vọng $351 \times 0.008 \approx 2.81$ requests vượt quá `max_attempts = 3` và ném `GatewayError(transient)` khiến khoảng 2–4 case rơi vào fallback. |
 
 Sau khi chạy: dự đoán nào sai, sai vì cơ chế gì?
 
@@ -23,9 +23,9 @@ Số lấy từ `results/runs.csv` (cột `note`, `requests`, `server_calls`, `r
 
 | `note` | `workflow_sha` | `requests` | `server_calls` | `retries` | `failures` | `fallback_cases` |
 |---|---|---|---|---|---|---|
-| `fault=0` | 0 | 0 | Gateway không tiêm lỗi nên dự kiến mỗi lời gọi hoàn tất ở lần đầu. | <điền> | <điền> | <điền> |
-| `fault=0.05` | 18 | 0 | Với khoảng 351 yêu cầu như lần `dev` và tối đa 3 lần thử, kỳ vọng khoảng 18 lượt thử lại. Xác suất một lời gọi lỗi cả 3 lần là khoảng 0,0125%. | <điền> | <điền> | <điền> |
-| `fault=0.2` | 84 | 3 | Giả sử các lần tiêm lỗi độc lập và có quy mô tương tự lần `dev`, ước tính 351 × (0,2 + 0,2²) lượt thử lại và khoảng 351 × 0,2³ lần hết lượt, làm một số case phải dừng sớm. | <điền> | <điền> | <điền> |
+| `fault=0` | <điền> | <điền> | <điền> | <điền> | <điền> | <điền> |
+| `fault=0.05` | <điền> | <điền> | <điền> | <điền> | <điền> | <điền> |
+| `fault=0.2` | <điền> | <điền> | <điền> | <điền> | <điền> | <điền> |
 
 Giải thích bằng số (nêu metric và điều kiện cho mọi so sánh):
 
@@ -74,4 +74,4 @@ AI đã dùng (công cụ, cho phần nào), tài liệu đã đọc, người �
 
 ## 6. Bonus (nếu làm)
 
-<điền: bài nào, thư mục `advanced/...`, cách chạy, ảnh chụp hoặc GIF, test>
+Không làm phần bonus.

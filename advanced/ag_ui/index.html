@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AG-UI · Live Case Investigation & Chat</title>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --card: #ffffff;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --muted: #656d76;
+      --accent: #0969da;
+      --ok: #1a7f37;
+      --ok-bg: #dafbe1;
+      --err: #cf222e;
+      --err-bg: #ffebe9;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+    .topbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .topbar h1 { margin: 0; font-size: 18px; margin-right: auto; }
+    input, button {
+      font: inherit;
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .panes {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 900px) { .panes { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      min-height: 460px;
+    }
+    .card h2 {
+      margin: 0 0 10px 0;
+      font-size: 14px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #eaeef2;
+    }
+    .badge.ok { background: var(--ok-bg); color: var(--ok); }
+    .badge.err { background: var(--err-bg); color: var(--err); }
+    .list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .item {
+      border: 1px solid #eaeef2;
+      border-radius: 6px;
+      padding: 8px 10px;
+      background: #fbfcfd;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .chat-form { display: flex; gap: 8px; }
+    .chat-form input { flex: 1; }
+    .msg-user { background: #ddf4ff; border-color: #b6e3ff; }
+    .msg-agent { background: #f6f8fa; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <h1>AG-UI · Điều tra khiếu nại theo thời gian thực</h1>
+    <input id="case-input" type="text" value="L3A_MOCK_021" placeholder="Case ID (vd: L3A_MOCK_021)" />
+    <button id="run-btn" type="button">Chạy điều tra</button>
+    <span class="badge" id="run-status">idle</span>
+  </div>
+
+  <div class="panes">
+    <div class="card">
+      <h2>Timeline điều tra & Output</h2>
+      <div id="output-summary" class="item mono" style="margin-bottom: 10px;">Chưa chạy case nào.</div>
+      <div id="timeline-list" class="list"></div>
+    </div>
+
+    <div class="card">
+      <h2>Chat hỏi đáp về kết quả</h2>
+      <div id="chat-list" class="list"></div>
+      <form id="chat-form" class="chat-form">
+        <input id="chat-input" type="text" placeholder="Hỏi: hoàn bao nhiêu? ai chịu trách nhiệm? bằng chứng nào?" />
+        <button id="chat-btn" type="submit">Gửi</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const threadId = "thread_" + Math.random().toString(36).slice(2, 10);
+      let appState = { status: "idle", case_id: null, timeline: [], output: null };
+      const messageNodes = new Map();
+
+      function applyPatchOp(state, op) {
+        if (!op || typeof op !== "object") return;
+        if (op.op === "add" && op.path === "/timeline/-") {
+          state.timeline = state.timeline || [];
+          state.timeline.push(op.value);
+        } else if (op.op === "replace") {
+          const key = op.path.replace(/^\//, "");
+          state[key] = op.value;
+        }
+      }
+
+      function renderState() {
+        const statusEl = document.getElementById("run-status");
+        statusEl.textContent = appState.status || "idle";
+        statusEl.className = "badge " + (
+          appState.status === "done" ? "ok" :
+          appState.status === "error" ? "err" : ""
+        );
+
+        const summary = document.getElementById("output-summary");
+        if (appState.output) {
+          const a = appState.output.assessment || {};
+          const f = appState.output.financial_resolution || {};
+          summary.textContent =
+            "case=" + appState.output.case_id +
+            " | issue=" + a.primary_issue +
+            " | status=" + a.case_status +
+            " | confidence=" + a.confidence +
+            " | refund=" + f.recommended_refund_brl + " " + (f.currency || "BRL");
+        }
+
+        const list = document.getElementById("timeline-list");
+        while (list.firstChild) list.removeChild(list.firstChild);
+        for (const ev of appState.timeline || []) {
+          const div = document.createElement("div");
+          div.className = "item";
+          const top = document.createElement("div");
+          top.className = "mono";
+          top.textContent = "[" + (ev.actor || "") + "] " + (ev.event_type || "") +
+            (ev.decision_code ? " · " + ev.decision_code : "") +
+            (ev.tool_name ? " · " + ev.tool_name : "");
+          div.appendChild(top);
+          list.appendChild(div);
+        }
+      }
+
+      function appendChatNode(role, text, id) {
+        const list = document.getElementById("chat-list");
+        const div = document.createElement("div");
+        div.className = "item " + (role === "user" ? "msg-user" : "msg-agent");
+        div.textContent = (role === "user" ? "Bạn: " : "Agent: ") + text;
+        list.appendChild(div);
+        list.scrollTop = list.scrollHeight;
+        if (id) messageNodes.set(id, div);
+        return div;
+      }
+
+      function handleEvent(ev) {
+        if (!ev || !ev.type) return;
+        if (ev.type === "STATE_SNAPSHOT") {
+          appState = JSON.parse(JSON.stringify(ev.snapshot || {}));
+          renderState();
+        } else if (ev.type === "STATE_DELTA") {
+          for (const op of ev.delta || []) applyPatchOp(appState, op);
+          renderState();
+        } else if (ev.type === "TOOL_CALL_RESULT") {
+          const list = document.getElementById("timeline-list");
+          const div = document.createElement("div");
+          div.className = "item mono";
+          div.textContent = "MCP result: " + ev.content;
+          list.appendChild(div);
+        } else if (ev.type === "TEXT_MESSAGE_START") {
+          appendChatNode("assistant", "", ev.messageId);
+        } else if (ev.type === "TEXT_MESSAGE_CONTENT") {
+          const node = messageNodes.get(ev.messageId);
+          if (node) node.textContent += ev.delta || "";
+        } else if (ev.type === "RUN_ERROR") {
+          appState.status = "error";
+          renderState();
+          appendChatNode("assistant", "Lỗi: " + (ev.message || "unknown"));
+        }
+      }
+
+      async function streamRun(payload) {
+        const resp = await fetch("/agui/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split("\n\n");
+          buffer = frames.pop() || "";
+          for (const frame of frames) {
+            for (const line of frame.split("\n")) {
+              if (line.startsWith("data: ")) {
+                const raw = line.slice(6).trim();
+                if (raw) handleEvent(JSON.parse(raw));
+              }
+            }
+          }
+        }
+      }
+
+      document.getElementById("run-btn").addEventListener("click", async function () {
+        const caseId = document.getElementById("case-input").value.trim();
+        if (!caseId) return;
+        await streamRun({
+          threadId,
+          runId: "run_" + Date.now(),
+          state: appState,
+          messages: [],
+          tools: [],
+          context: [],
+          forwardedProps: { mode: "investigate", case_id: caseId }
+        });
+      });
+
+      document.getElementById("chat-form").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const input = document.getElementById("chat-input");
+        const q = input.value.trim();
+        if (!q) return;
+        input.value = "";
+        appendChatNode("user", q);
+        await streamRun({
+          threadId,
+          runId: "chat_" + Date.now(),
+          state: appState,
+          messages: [{ id: "u_" + Date.now(), role: "user", content: q }],
+          tools: [],
+          context: [],
+          forwardedProps: { mode: "chat" }
+        });
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("auto") === "1") {
+        const cid = params.get("case") || "L3A_MOCK_021";
+        document.getElementById("case-input").value = cid;
+        (async () => {
+          await streamRun({
+            threadId,
+            runId: "run_" + Date.now(),
+            state: appState,
+            messages: [],
+            tools: [],
+            context: [],
+            forwardedProps: { mode: "investigate", case_id: cid }
+          });
+          const q = "hoàn bao nhiêu và ai chịu trách nhiệm?";
+          appendChatNode("user", q);
+          await streamRun({
+            threadId,
+            runId: "chat_" + Date.now(),
+            state: appState,
+            messages: [{ id: "u_" + Date.now(), role: "user", content: q }],
+            tools: [],
+            context: [],
+            forwardedProps: { mode: "chat" }
+          });
+        })();
+      }
+    })();
+  </script>
+</body>
+</html>

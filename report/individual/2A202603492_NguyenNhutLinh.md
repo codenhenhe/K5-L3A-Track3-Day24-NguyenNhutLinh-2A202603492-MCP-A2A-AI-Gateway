@@ -95,4 +95,20 @@ Bài là **mô phỏng**. Với mỗi phần, nêu một hệ quả cụ thể c
 
 ## 6. Bonus (nếu làm)
 
-Không làm phần bonus.
+Đã hoàn thành cả 2 phần nâng cao trong thư mục `advanced/` (xem hướng dẫn chạy tại `advanced/README.md`):
+
+### 6.1 MCP Apps (`advanced/mcp_apps/`)
+- **Thành phần**: `server.py` (MCP server `case-review` dùng `mcp.server.apps.Apps`) và `review.html` (HTML tự chứa, giao tiếp JSON-RPC qua `postMessage`, dùng `textContent`, không dùng `innerHTML`).
+- **Kiểm tra**:
+  - `python -m pytest -q advanced/mcp_apps/test_case_review.py`: **3 passed** (kiểm tra `_meta.ui.resourceUri`, `visibility=["app"]`, MIME `text/html;profile=mcp-app`, phát hiện `evidence_ref` không liên kết, chặn path traversal `../secrets`, và tính idempotent của `flag_case`).
+- **Ảnh chụp UI** (`advanced/screenshots/mcp-apps-review.png`):
+
+![MCP Apps Case Review UI](../../advanced/screenshots/mcp-apps-review.png)
+
+### 6.2 AG-UI (`advanced/ag_ui/`)
+- **Thành phần**: `app.py` (Starlette + `ag-ui-protocol`, bọc `solve_case` qua `ObservingGateway` và `ObservingTrace`, ghi trace riêng vào `traces/agui-trace.jsonl`, không sửa `solve_case`) và `index.html` (giao diện 2 khung Timeline + Chat tự parse SSE và JSON Patch).
+- **Kiểm tra**:
+  - `python -m pytest -q advanced/ag_ui/test_agui.py`: **2 passed** (kiểm tra thứ tự sự kiện `RUN_STARTED` → `TOOL_CALL_*` / `STEP_*` / `STATE_DELTA` → `TEXT_MESSAGE_*` → `RUN_FINISHED`, tái tạo state đạt `status="done"` với đủ 5 loại trace event, trả lời câu hỏi tiếp theo từ output, và kết thúc bằng `RUN_ERROR` khi solver ném lỗi).
+- **Ảnh chụp Timeline & Chat** (`advanced/screenshots/ag-ui-timeline-chat.png`):
+
+![AG-UI Timeline and Chat](../../advanced/screenshots/ag-ui-timeline-chat.png)

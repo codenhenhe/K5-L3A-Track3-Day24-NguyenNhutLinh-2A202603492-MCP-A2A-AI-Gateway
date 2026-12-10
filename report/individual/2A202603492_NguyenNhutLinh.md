@@ -89,7 +89,7 @@ Bài là **mô phỏng**. Với mỗi phần, nêu một hệ quả cụ thể c
 
 ## 5. Ghi nhận hỗ trợ
 
-- **AI đã dùng**: Sử dụng trợ lý AI Antigravity để hỗ trợ đọc cấu trúc repo, triển khai khung đa tác tử trong `src/student_agent/workflow.py`, chạy kiểm thử/thí nghiệm độ bền và rà soát đối chiếu số liệu trong `ARCHITECTURE.md` và báo cáo. Toàn bộ logic nghiệp vụ và kết quả đã được kiểm tra trực tiếp qua `day24 validate`, `day24 simulate`, `results/runs.csv` và `day24 verify`.
+- **AI đã dùng**: Dùng AI (Antigravity) để hỗ trợ tra cứu tài liệu, rà soát code và kiểm tra đối chiếu số liệu.
 - **Tài liệu đã đọc**: `README.md`, `CHECKPOINTS.md`, `RULES.md`, `RUBRIC.md`, `SUBMISSION.md`, `docs/GUIDE.md`, `docs/mock-server.md`, `docs/resilience.md`, `contracts/schemas/l3a-output-v2.schema.json`.
 - **Người đã trao đổi**: Làm việc cá nhân theo tài liệu hướng dẫn của khoá học.
 
